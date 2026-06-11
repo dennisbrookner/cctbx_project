@@ -679,11 +679,24 @@ class StructurePlan(object):
           ):
             curr.cycles_used += 1
             return
+          # sbagent patch (phenix_ai_stage_advance): validation/reporting
+          # programs (molprobity, model_vs_data) are non-destructive — they
+          # report metrics; they neither build nor refine. Running one must
+          # NOT trigger a forward catch-up that leapfrogs pending build/refine
+          # stages (e.g. ligand_fitting, final_refinement) and marks them
+          # COMPLETE with 0 cycles. Treat as reactive (fall through to the
+          # 'matches no stage -> count for current stage' path below).
+          _is_validation_only = any(
+            program_name == _v or program_name.startswith(_v + "_")
+            for _v in ("phenix.molprobity", "phenix.model_vs_data")
+          )
           # Does it match a LATER stage?  PLAN DEVIATION.
           curr_idx = self.current_stage_index
           for i in range(
             curr_idx + 1, len(self.stages)
           ):
+            if _is_validation_only:
+              break
             s = self.stages[i]
             if (s.programs
                 and _program_matches_phase(
