@@ -518,7 +518,12 @@ def perceive(state):
         metrics_history.append(current_metrics)
 
     # 4. Analyze metrics trend
-    resolution = get_latest_resolution(metrics_history)
+    # sbagent patch (phenix_ai_rfree): prefer the authoritative session
+    # resolution (set by xtriage/mtriage) over the lossy metrics-history
+    # value, which is often None and forces the resolution-independent
+    # R-free target (0.28) instead of the banded value (e.g. 0.25 at
+    # 1.5-2.0 A), causing premature stop after one refinement.
+    resolution = state.get("session_resolution") or get_latest_resolution(metrics_history)
 
     # Get available_files first (needed for both experiment type detection and workflow state)
     available_files = state.get("available_files", [])
