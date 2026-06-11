@@ -625,15 +625,21 @@ def get_planning_prompt(history, analysis, available_files, previous_attempts=No
     half_map_files = [f for f in map_files if is_half_map(f)]
 
     # CIF files need careful categorization:
-    # - Model CIFs: from refinement (contain 'refine' in name) - these are NOT ligands
+    # - Model CIFs: refinement output ('refine'/'autobuild'/...) OR a starting
+    #   model named with the 'coord' convention - these are NOT ligands
     # - Ligand CIFs: restraint files for ligands (typically small, have 'lig' in name, or are user-provided)
+    # Marker set mirrors the model_cif patterns in knowledge/file_categories.yaml
+    # ('*refine*.cif', '*coord*.cif'); 'coord' must be included so a converted
+    # starting model named <base>_coord.cif is reported as a MODEL, not a ligand
+    # restraint. Without it the planner sees "no model available" and stalls.
     cif_files = [f for f in files_list if f.endswith('.cif')]
     model_cif_files = []
     ligand_cif_files = []
     for f in cif_files:
         basename = os.path.basename(f).lower()
-        # Model CIFs from refinement - NOT ligands
-        if 'refine' in basename or 'autobuild' in basename or 'autosol' in basename or 'overall_best' in basename:
+        # Model CIFs (refinement output or 'coord' starting model) - NOT ligands
+        if ('refine' in basename or 'coord' in basename or 'autobuild' in basename
+                or 'autosol' in basename or 'overall_best' in basename):
             model_cif_files.append(f)
         else:
             # Assume other CIFs are ligand restraint files
